@@ -29,6 +29,12 @@ backend/tmp/
 # Provenance lives in document_extractions.pdf_url, not in git.
 backend/data/qbank/mirror/
 
+# Grade 4 "Water" unit. The textbook, lesson plans and flashcards are the publisher's
+# (all rights reserved), and the assistant-written replies are built from that text.
+# This repository is PUBLIC; none of it belongs in it.
+backend/data/cambridge_g4_water/
+backend/data/supplied_llm/
+
 # Local tooling and desktop binaries that are not part of the project
 backend/AnyDesk.exe
 backend/gcapi.dll

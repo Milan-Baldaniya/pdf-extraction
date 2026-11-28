@@ -39,6 +39,33 @@ class DeepSeekUnavailableError(RuntimeError):
 LLMUnavailableError = DeepSeekUnavailableError
 
 
+class SuppliedResponseMissing(DeepSeekUnavailableError):
+    """A supplied-response store has no answer for this prompt yet.
+
+    A subclass of DeepSeekUnavailableError on purpose: every caller that already
+    refuses to swallow "the LLM cannot serve this" re-raises it, so a missing
+    answer stops the run instead of being read as "the model found nothing".
+    """
+
+
+# Opt-in override, installed only by a driver script (scripts/run_supplied_chapter).
+# While one is installed every call below is answered by
+#     store.resolve(prompt, system_prompt, response_format)
+# -> {"data", "input_tokens", "output_tokens"} instead of by a provider. It is
+# deliberately NOT an LLM_PROVIDER value: a setting in .env must never be able to
+# switch the live API to canned answers, and nothing in the API process installs one.
+_supplied: Any = None
+
+
+def install_supplied(store: Any) -> None:
+    global _supplied
+    _supplied = store
+
+
+def uninstall_supplied() -> None:
+    install_supplied(None)
+
+
 _PROVIDERS = {
     "deepseek": {
         "base_url": "https://api.deepseek.com/v1",
@@ -268,6 +295,8 @@ def call_deepseek(prompt: str, system_prompt: str = "", response_format: dict | 
     Calls the configured LLM synchronously.
     If response_format={"type": "json_object"} is passed, ensures JSON output.
     """
+    if _supplied is not None:
+        return _supplied.resolve(prompt, system_prompt, response_format)
     provider = _provider()
     keys = _provider_keys(provider)
     messages = _messages(prompt, system_prompt)
@@ -311,6 +340,8 @@ async def async_call_deepseek(prompt: str, system_prompt: str = "", response_for
     Calls the configured LLM asynchronously.
     If response_format={"type": "json_object"} is passed, ensures JSON output.
     """
+    if _supplied is not None:
+        return _supplied.resolve(prompt, system_prompt, response_format)
     provider = _provider()
     keys = _provider_keys(provider)
     messages = _messages(prompt, system_prompt)

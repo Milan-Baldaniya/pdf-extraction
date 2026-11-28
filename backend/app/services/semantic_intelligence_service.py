@@ -17,7 +17,8 @@ _PERSIST_BACKOFF_SEC = 3
 def get_all_semantic_chapters() -> List[Dict[str, Any]]:
     with SessionLocal() as db:
         query = text("""
-            SELECT d.id, d.document_tittle, d.subject_name, d.standard, d.syear, d.chapter_number, d.created_at,
+            SELECT d.id, d.document_tittle, d.subject_name, d.standard, d.syear, d.board, d.sub_institute_id,
+                   d.chapter_number, d.created_at,
                    EXISTS(SELECT 1 FROM semantic_intelligence s WHERE s.extraction_id = d.id) as is_processed
             FROM document_extractions d
             WHERE LOWER(d.document_type) = 'chapter'

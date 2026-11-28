@@ -408,7 +408,7 @@ def get_all_chapters() -> list[dict[str, Any]]:
         )
         query = text(f"""
             SELECT d.id, d.document_tittle, d.subject_name, d.standard, d.syear,
-                   d.chapter_number, d.created_at,
+                   d.board, d.sub_institute_id, d.chapter_number, d.created_at,
                    EXISTS(SELECT 1 FROM chapter_master c WHERE c.extraction_id = d.id) AS is_processed,
                    (SELECT COUNT(*) FROM topic_master t
                      WHERE t.extraction_id = d.id AND COALESCE(t.topic_show_hide, 1) = 1) AS topic_count,

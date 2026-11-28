@@ -94,6 +94,10 @@ interface ExtractedImageAsset {
   pageIndex?: number;
   readingOrder?: number;
   ocrText?: string;
+  /** Optional manifest key `name`: a readable figure name, e.g. "g4-water-ch3-water-cycle". */
+  name?: string;
+  /** Optional manifest key `alt_text`: one sentence describing the picture; used as the img alt text. */
+  altText?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -262,6 +266,8 @@ function getExtractedImages(
           : undefined,
       readingOrder: typeof asset.reading_order === "number" ? asset.reading_order : undefined,
       ocrText: asString(asset.ocr_text),
+      name: asString(asset.name).trim() || undefined,
+      altText: asString(asset.alt_text).trim() || undefined,
     }))
     .filter((asset) => asset.url)
     .sort((a, b) =>
@@ -1108,7 +1114,7 @@ function ImageGallery({ images }: { images: ExtractedImageAsset[] }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={image.url}
-                    alt={image.ocrText || image.fileName}
+                    alt={image.altText || image.ocrText || image.fileName}
                     width={image.width}
                     height={image.height}
                     loading="lazy"
@@ -1116,6 +1122,11 @@ function ImageGallery({ images }: { images: ExtractedImageAsset[] }) {
                   />
                 </a>
                 <figcaption className="space-y-1 border-t border-border/30 p-3">
+                  {image.name && (
+                    <div className="truncate text-sm font-semibold" title={image.name}>
+                      {image.name}
+                    </div>
+                  )}
                   <div className="truncate text-xs font-medium" title={image.fileName}>
                     {image.fileName}
                   </div>

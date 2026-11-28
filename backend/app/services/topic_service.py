@@ -31,7 +31,7 @@ are ever touched.
 import asyncio
 import logging
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
@@ -171,16 +171,46 @@ def _clean_topics(raw_topics: Any) -> List[Dict[str, Any]]:
     return cleaned
 
 
-def _dedupe_topics(topics: List[Dict[str, Any]]) -> int:
+def _dedupe_topics(topics: List[Dict[str, Any]], book_titles: Sequence[str] = ()) -> int:
     """Drop a topic the model repeated under different wording.
 
     Rule 11 asks for this and one call can honour it, but "Common multiples" and
     "Lowest common multiple" still come back as two often enough to be worth
     catching. Matching is by token containment, not exact name.
+
+    ``book_titles`` are the section titles of an AUTHORITATIVE outline (empty
+    otherwise). A topic named exactly like one of them is a section the book
+    itself lists, and rule 1 forbids merging two of those, so it is exempt from
+    the containment test: it is dropped only for repeating a section already
+    kept. Without this the book's 4.1 "What are aquatic ecosystems?" counts as a
+    repeat of its 4.2 "Life in aquatic ecosystems: Who lives there?" -- every
+    content word of the shorter heading is in the longer -- and the topic for 4.2
+    is silently deleted, leaving 4.1 to own both sections.
     """
-    group = [{"topics": topics}]
-    dropped = ct.dedupe_by_name(group, "topics", "topic_name")
-    topics[:] = group[0]["topics"]
+    if not book_titles:
+        group = [{"topics": topics}]
+        dropped = ct.dedupe_by_name(group, "topics", "topic_name")
+        topics[:] = group[0]["topics"]
+        return dropped
+
+    book = {ct.normalise_name(title) for title in book_titles}
+    kept: List[Dict[str, Any]] = []
+    dropped = 0
+    for topic in topics:
+        name = topic.get("topic_name") or ""
+        key = ct.normalise_name(name)
+        if not key:
+            dropped += 1
+            continue
+        if key in book:
+            repeat = any(ct.normalise_name(k["topic_name"]) == key for k in kept)
+        else:
+            repeat = any(ct.is_duplicate_name(name, k["topic_name"]) for k in kept)
+        if repeat:
+            dropped += 1
+            continue
+        kept.append(topic)
+    topics[:] = kept
     return dropped
 
 
@@ -471,7 +501,8 @@ async def generate_topics(
             f"Check the backend log for the raw response."
         )
 
-    duplicates_dropped = _dedupe_topics(topics)
+    duplicates_dropped = _dedupe_topics(
+        topics, ct.outline_titles(chapter_outline) if outline_is_authoritative else ())
 
     # Spans are derived, never stored: the Concept stage rebuilds the identical
     # partition from the same chapter text and the same ordered topic names.

@@ -323,6 +323,20 @@ def topic_outline(md_content: str) -> tuple[str, bool]:
     return outline, False
 
 
+_OUTLINE_LINE_RE = re.compile(r"^-[ \t]+\d{1,2}\.\d{1,2}[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+
+
+def outline_titles(outline: str) -> List[str]:
+    """The section titles listed in an AUTHORITATIVE topic_outline() text.
+
+    Only meaningful when topic_outline() said the outline is authoritative: its
+    lines are then "- 4.1 What are aquatic ecosystems?", one per numbered section
+    of the book. Anything else returns whatever of that shape it happens to hold,
+    so callers must check the flag first.
+    """
+    return _OUTLINE_LINE_RE.findall(outline or "")
+
+
 # Blocks that revise or preview material taught elsewhere in the chapter rather
 # than teaching anything new. Left in, the model reads an end-of-unit revision
 # exercise as fresh content and emits a second, differently-worded copy of a

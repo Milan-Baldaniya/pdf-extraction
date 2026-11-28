@@ -110,7 +110,14 @@ def _load(extraction_id: int) -> Dict[str, Any]:
 
 
 def _semantic_concept_names(semantic: Dict[str, Any] | None) -> List[str]:
-    """Every concept_name the semantic payload refers to, across all its arrays."""
+    """Every concept of this chapter the semantic payload refers to, across all its arrays.
+
+    A prerequisite carries TWO names: its own ``concept_name`` (the thing the learner must already know, usually outside
+    this chapter) and ``_parent_concept`` (the chapter concept it belongs to; the semantic service sets it for exactly this
+    reason). The parent is the one that says which chapter concept the payload is about. Counting the prerequisite's own
+    name made every chapter with prerequisites look misaligned (13 chapter concepts + 39 external prerequisites = 25%).
+    Rows saved before the tag existed have no ``_parent_concept`` and are counted as they always were.
+    """
     if not semantic:
         return []
     names: set[str] = set()
@@ -122,8 +129,11 @@ def _semantic_concept_names(semantic: Dict[str, Any] | None) -> List[str]:
         except Exception:
             continue
         for item in parsed if isinstance(parsed, list) else []:
-            if isinstance(item, dict) and item.get("concept_name"):
-                names.add(str(item["concept_name"]))
+            if not isinstance(item, dict):
+                continue
+            name = item.get("_parent_concept") or item.get("concept_name")
+            if name:
+                names.add(str(name))
     return sorted(names)
 
 
@@ -381,18 +391,35 @@ def validate_extraction(extraction_id: int) -> Dict[str, Any]:
                 concept_id=concept["id"], topic_id=tid, score=round(score, 2)))
 
     # --- 4. relevance: duplicates -------------------------------------------
+    # When the book numbers its sections, two topics that are two of those
+    # sections are two units however many words their headings share: 4.1 "What
+    # are aquatic ecosystems?" sits wholly inside 4.2 "Life in aquatic ecosystems:
+    # Who lives there?". The topic prompt forbids merging them (rule 1), so the
+    # audit must not call the pair a repeat -- only a verbatim repeat is one.
+    outline_text, outline_authoritative = ct.topic_outline(md)
+    book_titles = ({ct.normalise_name(t) for t in ct.outline_titles(outline_text)}
+                   if outline_authoritative else set())
+
+    def distinct_book_sections(a: str, b: str) -> bool:
+        key_a, key_b = ct.normalise_name(a), ct.normalise_name(b)
+        return key_a != key_b and key_a in book_titles and key_b in book_titles
+
     def duplicate_pairs(items: List[Dict[str, Any]], label: str,
-                        same_parent: Any = None) -> List[Dict[str, Any]]:
+                        same_parent: Any = None, exempt: Any = None) -> List[Dict[str, Any]]:
         """Repeats across different parents break the hierarchy and are errors.
 
         Two concepts under the SAME topic are only a warning: they necessarily
         share that topic's vocabulary, and the pipeline's dedupe deliberately
         never merges within a group -- doing so would strip a topic bare.
+
+        ``exempt(a, b)`` vouches that two similar names are nonetheless distinct.
         """
         found = []
         for i, a in enumerate(items):
             for b in items[i + 1:]:
                 if not ct.is_duplicate_name(a["name"], b["name"]):
+                    continue
+                if exempt and exempt(a["name"], b["name"]):
                     continue
                 shared = same_parent and same_parent(a) == same_parent(b)
                 found.append(_issue(
@@ -403,7 +430,7 @@ def validate_extraction(extraction_id: int) -> Dict[str, Any]:
                     ids=[a["id"], b["id"]]))
         return found
 
-    issues += duplicate_pairs(live_topics, "topic")
+    issues += duplicate_pairs(live_topics, "topic", exempt=distinct_book_sections)
     issues += duplicate_pairs([c for c in concepts if c["topic_id"] is not None],
                               "concept", same_parent=lambda c: c["topic_id"])
 
@@ -425,7 +452,7 @@ def validate_extraction(extraction_id: int) -> Dict[str, Any]:
     # end-of-unit project, a boxed aside -- is not a topic it failed to produce.
     # Checking coverage against every text block would report those as errors on
     # exactly the chapters whose structure is least in doubt.
-    _, outline_is_authoritative = ct.topic_outline(md)
+    outline_is_authoritative = outline_authoritative
 
     if not outline_is_authoritative:
         for index, section in taught:

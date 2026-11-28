@@ -17,6 +17,11 @@ interface CurriculumRecord {
   subject_name: string
   standard: number
   syear: string
+  // Which board and tenant (sub_institute_id) the extraction belongs to. Rows
+  // from every tenant share this listing, so without these a Cambridge row
+  // cannot be told apart from a CBSE one.
+  board: string | null
+  sub_institute_id: number | null
   chapter_number: string
   created_at: string
   is_processed: boolean
@@ -185,13 +190,16 @@ export function ChapterTableFill() {
   const [manualExtractionId, setManualExtractionId] = useState("")
   const [expandedRowId, setExpandedRowId] = useState<number | null>(null)
 
+  const [filterBoard, setFilterBoard] = useState<string>("All")
   const [filterSubject, setFilterSubject] = useState<string>("All")
   const [filterStandard, setFilterStandard] = useState<string>("All")
 
+  const boards = ["All", ...Array.from(new Set(records.map(r => r.board).filter(Boolean)))]
   const subjects = ["All", ...Array.from(new Set(records.map(r => r.subject_name).filter(Boolean)))]
   const standards = ["All", ...Array.from(new Set(records.map(r => r.standard).filter(Boolean)))]
 
   const filteredRecords = records.filter(r => {
+    if (filterBoard !== "All" && r.board !== filterBoard) return false;
     if (filterSubject !== "All" && r.subject_name !== filterSubject) return false;
     if (filterStandard !== "All" && String(r.standard) !== String(filterStandard)) return false;
     return true;
@@ -300,7 +308,7 @@ export function ChapterTableFill() {
     if (result.status === "already_processed") {
       return (
         <tr className="bg-yellow-50/50 dark:bg-yellow-900/10">
-          <td colSpan={8} className="p-6 border-b border-black/5 dark:border-white/5">
+          <td colSpan={9} className="p-6 border-b border-black/5 dark:border-white/5">
             <div className="p-4 bg-yellow-50 text-yellow-800 rounded-md border border-yellow-200">
               This chapter was already processed and exists in chapter_master (ID: {result.chapter_master_id}).
             </div>
@@ -313,7 +321,7 @@ export function ChapterTableFill() {
     const topics: any[] = result.topics || []
     return (
       <tr className="bg-black/[0.02] dark:bg-white/[0.02] shadow-inner">
-        <td colSpan={8} className="p-6 border-b border-black/5 dark:border-white/5">
+        <td colSpan={9} className="p-6 border-b border-black/5 dark:border-white/5">
           <div className="space-y-6 animate-in fade-in slide-in-from-top-4 duration-500">
             {status === "view_only" ? (
               <div className="p-4 bg-blue-50/80 text-blue-800 rounded-md border border-blue-200 font-medium flex items-center gap-2">
@@ -464,6 +472,13 @@ export function ChapterTableFill() {
               <div className="flex gap-3 z-[60]">
                 <div className="w-[160px]">
                   <CustomSelect
+                    value={filterBoard}
+                    onChange={setFilterBoard}
+                    options={boards.map(b => ({ value: String(b), label: b === "All" ? "All Boards" : String(b) }))}
+                  />
+                </div>
+                <div className="w-[160px]">
+                  <CustomSelect
                     value={filterSubject}
                     onChange={setFilterSubject}
                     options={subjects.map(s => ({ value: String(s), label: s === "All" ? "All Subjects" : String(s) }))}
@@ -497,6 +512,7 @@ export function ChapterTableFill() {
                   <tr>
                     <th className="px-5 py-4 font-medium border-b border-black/5 dark:border-white/5">Ext ID</th>
                     <th className="px-5 py-4 font-medium border-b border-black/5 dark:border-white/5">Document Title</th>
+                    <th className="px-5 py-4 font-medium border-b border-black/5 dark:border-white/5">Board</th>
                     <th className="px-5 py-4 font-medium border-b border-black/5 dark:border-white/5">Subject</th>
                     <th className="px-5 py-4 font-medium border-b border-black/5 dark:border-white/5">Standard</th>
                     <th className="px-5 py-4 font-medium border-b border-black/5 dark:border-white/5">Ch. No.</th>
@@ -511,6 +527,11 @@ export function ChapterTableFill() {
                       <tr className={`hover:bg-white/40 dark:hover:bg-black/40 transition-colors ${expandedRowId === r.id ? "bg-black/5 dark:bg-white/5" : ""}`}>
                         <td className="px-5 py-3 font-medium text-foreground/80">{r.id}</td>
                         <td className="px-5 py-3 text-foreground/70">{r.document_tittle || "-"}</td>
+                        <td className="px-5 py-3 text-foreground/70">
+                          <span className="rounded-full bg-black/5 dark:bg-white/10 px-2.5 py-1 text-xs whitespace-nowrap">
+                            {r.board || "-"} · t{r.sub_institute_id ?? "-"}
+                          </span>
+                        </td>
                         <td className="px-5 py-3 text-foreground/70">{r.subject_name || "-"}</td>
                         <td className="px-5 py-3 text-foreground/70">
                           <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-black/5 text-xs font-semibold">
@@ -584,7 +605,7 @@ export function ChapterTableFill() {
                   ))}
                   {filteredRecords.length === 0 && !loading && (
                     <tr>
-                      <td colSpan={8} className="text-center py-12 text-muted-foreground/50">
+                      <td colSpan={9} className="text-center py-12 text-muted-foreground/50">
                         No chapter extractions found matching the criteria.
                       </td>
                     </tr>

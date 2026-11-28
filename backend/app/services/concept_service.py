@@ -1095,7 +1095,7 @@ def get_all_concepts_queue() -> List[Dict[str, Any]]:
         )
         query = text(f"""
             SELECT d.id, d.document_tittle, d.subject_name, d.standard, d.syear, d.board,
-                   d.chapter_number, d.created_at,
+                   d.sub_institute_id, d.chapter_number, d.created_at,
                    EXISTS(SELECT 1 FROM chapter_master cm WHERE cm.extraction_id = d.id) AS has_chapter,
                    EXISTS(SELECT 1 FROM topic_master t WHERE t.extraction_id = d.id) AS has_topic,
                    EXISTS(SELECT 1 FROM lms_concept c WHERE c.extraction_id = d.id) AS has_concept,

@@ -232,7 +232,9 @@ function RubricItemCard({ item }: { item: any }) {
       {item.rubric_type === "point_based" && item.acceptable_points?.length > 0 && (
         <div className="rounded-xl border border-black/10 dark:border-white/10 overflow-hidden">
           <div className="px-3 py-2 bg-black/[0.03] dark:bg-white/[0.03] text-xs font-semibold">
-            Award marks for each point, up to a maximum of {item.marks}.
+            {item.marks > 0
+              ? `Award marks for each point, up to a maximum of ${item.marks}.`
+              : "Look for each of these points in the learner's answer (no marks at this stage)."}
           </div>
           {item.acceptable_points.map((p: any, i: number) => (
             <div key={i} className="px-3 py-2 border-t border-black/5 dark:border-white/5 flex justify-between gap-4">
@@ -242,7 +244,7 @@ function RubricItemCard({ item }: { item: any }) {
                   <div className="text-xs text-muted-foreground mt-1">Also accept: {p.alternatives.join(" / ")}</div>
                 )}
               </div>
-              <div className="text-sm font-semibold whitespace-nowrap">{p.marks} {p.marks === 1 ? "mark" : "marks"}</div>
+              {p.marks > 0 && <div className="text-sm font-semibold whitespace-nowrap">{p.marks} {p.marks === 1 ? "mark" : "marks"}</div>}
             </div>
           ))}
         </div>
@@ -936,7 +938,7 @@ export function SemanticIntelligenceViewer({
                           <div key={i} className="p-4 rounded-xl border border-amber-500/20 bg-amber-50/30 dark:bg-amber-900/10">
                             <div className="flex justify-between items-start mb-3 gap-4">
                               <div className="font-medium italic text-foreground/90 text-sm">"{ab.recommended_question}"</div>
-                              <div className="font-bold text-amber-600 bg-amber-100 dark:bg-amber-900/50 px-2 py-1 rounded text-sm whitespace-nowrap">{ab.marks} Marks</div>
+                              {ab.marks > 0 && <div className="font-bold text-amber-600 bg-amber-100 dark:bg-amber-900/50 px-2 py-1 rounded text-sm whitespace-nowrap">{ab.marks} Marks</div>}
                             </div>
                             <div className="flex flex-wrap gap-2 mt-3">
                               <InfoTooltip content="Assessment Type: The format of the question (e.g., MCQ, Short Answer)."><Badge variant="outline" className="bg-white/50 dark:bg-black/50 hover:bg-black/5">{ab.assessment_type}</Badge></InfoTooltip>
